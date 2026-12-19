@@ -1,44 +1,81 @@
-Hassan | BSCS23073
+# Resilient Distributed Systems — FastAPI Circuit Breaker
 
-# PDC Assignment 2: Resilient Distributed Systems
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.8+-3776AB?logo=python&logoColor=white)
 
-This repository contains the solution for PDC Assignment 2, focusing on building resilient distributed systems using FastAPI.
+**Parallel and Distributed Computing — Assignment 2** · Hassan (BSCS23073)
 
-## Project Structure
-- `Report.md`: Contains Part 1 (Analysis) and Part 2 (Design/Sequence Diagram).
-- `main.py`: FastAPI backend implementation featuring:
-    - **Custom Middleware**: Injects `X-Student-ID` header into every response.
-    - **Circuit Breaker (Problem 3)**: A robust implementation to handle external LLM API failures.
-    - **Mock LLM Service**: Simulates latency and failures.
-- `simulate.py`: A testing script that demonstrates the system failure (naive) and the system success (resilient).
+A small FastAPI service that shows how a circuit breaker protects an application from a slow or failing external LLM API. The repository includes the design report, a mock LLM dependency with configurable latency and failures, and a simulation script that contrasts a naive client with a resilient one.
 
-## How to Run
+## What's inside
 
-### 1. Prerequisites
-- Python 3.8+
-- Install dependencies:
-```bash
-pip install fastapi uvicorn requests
+- **`main.py`** — FastAPI backend with:
+  - custom middleware that adds an `X-Student-ID` header to every response
+  - a **circuit breaker** around calls to the external service
+  - a **mock LLM endpoint** that simulates latency and random failures
+- **`simulate.py`** — exercises both the naive path and the resilient path so the behaviour difference is visible
+- **`Report.md` / `Report.pdf`** — Part 1 analysis and Part 2 design with sequence diagrams
+
+## Circuit breaker states
+
+```text
+            failure threshold reached
+ CLOSED ──────────────────────────────► OPEN
+   ▲                                     │
+   │ successful probe          cooldown expires
+   │                                     ▼
+   └──────────────────────────────── HALF-OPEN
 ```
 
-### 2. Start the Backend
-Run the FastAPI server:
+- **CLOSED** — requests flow through; consecutive failures are counted.
+- **OPEN** — calls fail fast without touching the downstream service.
+- **HALF-OPEN** — after the cooldown, a limited probe decides whether to close again.
+
+## Getting started
+
+### Prerequisites
+
+- Python 3.8+
+- `pip install fastapi uvicorn requests`
+
+### Start the backend
+
 ```bash
 python main.py
 ```
-The server will start at `http://127.0.0.1:8000`.
 
-### 3. Run the Simulation
-Open another terminal and run the simulation script to see the Circuit Breaker in action:
+The API listens on `http://127.0.0.1:8000`.
+
+### Run the simulation
+
+With the server running in one terminal:
+
 ```bash
 python simulate.py
 ```
 
-## Problem Solved: Fault Tolerance (Circuit Breaker)
-I chose to implement **Problem 3**.
-- **The Issue**: Synchronous calls to a slow LLM API block the server, leading to cascading failures.
-- **The Fix**: A Circuit Breaker pattern. When the failure threshold is met (3 failed/slow requests), the circuit opens and immediately returns a "Fallback" response without attempting to call the broken service. This protects system resources and maintains availability.
+The script runs the naive flow and the circuit-breaker flow, printing timings and outcomes so the difference in behaviour (fast failures vs. repeated timeouts) is easy to compare.
 
-## Custom Header Verification
-Every response from this API includes the header `X-Student-ID: BSCS23073`.
-- Verification command: `curl -I http://127.0.0.1:8000/`
+## API sketch
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/` | Health / service info |
+| `GET`/`POST` | LLM routes | Call the mock LLM through the naive and resilient clients |
+
+> Exact paths are defined in `main.py`; check the route decorators there if you change the port or prefix.
+
+## Project structure
+
+```text
+PDC-Sp24-BSCS23073-Hassan/
+├── main.py        # FastAPI app, middleware, circuit breaker, mock LLM
+├── simulate.py    # Failure vs. resilience demonstration
+├── Report.md      # Written analysis and design
+└── Report.pdf     # Printable version of the report
+```
+
+## Notes
+
+- The mock LLM lives in the same process so the project runs without any API key.
+- The `X-Student-ID` header is an assignment requirement and is applied globally through middleware.
